@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /startup/
+Disallow: /investor/
+Disallow: /application-status
+Disallow: /api/

@@ -1,0 +1,13 @@
+import { api } from "@/lib/api";
+export const getPublicEvents = () => api.get("/events/public").then((r) => r.data);
+export const getPublicEvent = (id) => api.get(`/events/public/${id}`).then((r) => r.data);
+export const getEvents = (status) => api.get("/events", { params: status ? { status } : {} }).then((r) => r.data);
+export const getMyEvents = () => api.get("/events/mine").then((r) => r.data);
+export const getEvent = (id) => api.get(`/events/${id}`).then((r) => r.data);
+export const createEvent = (data) => api.post("/events", data).then((r) => r.data);
+export const updateEvent = (id, data) => api.put(`/events/${id}`, data).then((r) => r.data);
+export const cancelEvent = (id) => api.put(`/events/${id}/cancel`).then((r) => r.data);
+export const completeEvent = (id) => api.put(`/events/${id}/complete`).then((r) => r.data);
+export const registerForEvent = (id) => api.post(`/events/${id}/register`).then((r) => r.data);
+export const notifyEventParticipants = (id) => api.post(`/events/${id}/notify`).then((r) => r.data);
+export const addEventMaterials = (id, data) => api.put(`/events/${id}/materials`, data).then((r) => r.data);
