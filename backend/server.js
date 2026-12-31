@@ -27,14 +27,17 @@ app.use(async (req, res, next) => {
 
 app.use(helmet({ crossOriginResourcePolicy: false }));
 
-const defaultProdOrigins = ["https://angel-x-7g27.vercel.app"];
+const defaultProdOrigins = [
+    "https://angel-x.programs-296.workers.dev",
+    "https://angel-x-7g27.vercel.app",
+];
 const allowedOrigins = [
     ...new Set([
         ...(process.env.FRONTEND_URI || "")
             .split(",")
             .map((origin) => origin.trim())
             .filter(Boolean),
-        ...(process.env.VERCEL ? defaultProdOrigins : []),
+        ...defaultProdOrigins,
     ]),
 ];
 

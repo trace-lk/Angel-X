@@ -6,8 +6,8 @@ import path from 'path'
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   const fallbackUrls = {
-    VITE_API_BASE_URL: 'https://angel-x-pi.vercel.app/api',
-    VITE_SERVER_BASE_URL: 'https://angel-x-pi.vercel.app',
+    VITE_API_BASE_URL: 'https://angel-x.onrender.com/api',
+    VITE_SERVER_BASE_URL: 'https://angel-x.onrender.com',
   }
   const resolvedEnv = {}
 
