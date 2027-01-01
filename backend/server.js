@@ -28,8 +28,9 @@ app.use(async (req, res, next) => {
 app.use(helmet({ crossOriginResourcePolicy: false }));
 
 const defaultProdOrigins = [
+    "https://traceprojects.org.lk",
+    "https://www.traceprojects.org.lk",
     "https://angel-x.programs-296.workers.dev",
-    "https://angel-x-7g27.vercel.app",
 ];
 const allowedOrigins = [
     ...new Set([

@@ -19,6 +19,16 @@ export default defineConfig(({ mode }) => {
     if (value && !/^https?:\/\//i.test(value)) {
       value = `https://${value}`
     }
+    if (key === 'VITE_API_BASE_URL' && value) {
+      try {
+        const parsed = new URL(value)
+        if (parsed.pathname === '/' || parsed.pathname === '') {
+          value = `${parsed.origin}/api`
+        }
+      } catch {
+        // Validated below in production mode
+      }
+    }
     resolvedEnv[key] = value
   }
 
