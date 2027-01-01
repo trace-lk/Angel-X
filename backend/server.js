@@ -4,6 +4,7 @@ const cors = require("cors");
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
 
+const mongoose = require("mongoose");
 const connectDB = require("./config/db.js");
 const authRoutes = require("./routes/authRoutes");
 const { serveUpload } = require("./Controllers/documentController");
@@ -15,13 +16,20 @@ app.set("trust proxy", 1);
 
 const isVercel = Boolean(process.env.VERCEL);
 
-const dbReady = connectDB().catch((error) => {
+let dbReady = connectDB().catch((error) => {
     console.error("Initial MongoDB connection failed:", error.message);
     return null;
 });
 
 app.use(async (req, res, next) => {
     await dbReady;
+    if (mongoose.connection.readyState !== 1) {
+        dbReady = connectDB().catch((error) => {
+            console.error("MongoDB reconnection failed:", error.message);
+            return null;
+        });
+        await dbReady;
+    }
     next();
 });
 

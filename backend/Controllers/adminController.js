@@ -578,6 +578,7 @@ const getDashboardStats = async (req, res) => {
             },
         });
     } catch (error) {
+        console.error("Failed to retrieve dashboard stats:", error);
         return res.status(500).json({ success: false, message: "Failed to retrieve dashboard stats" });
     }
 };
