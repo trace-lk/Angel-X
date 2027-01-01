@@ -58,9 +58,9 @@ export const Login = () => {
         <Input label="Email" name="email" autoComplete="email" icon={<Mail className="size-4"/>} type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className="h-12 rounded-xl"/>
         <Input label="Password" name="password" autoComplete="current-password" icon={<LockKeyhole className="size-4"/>} rightElement={<button type="button" onClick={() => setShowPassword((value) => !value)} className="grid size-8 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-primary-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-600" aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword}>{showPassword ? <EyeOff className="size-4"/> : <Eye className="size-4"/>}</button>} type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Enter your password" className="h-12 rounded-xl"/>
 
-        <div className="flex items-center justify-between pt-1">
+        <div className="flex items-center justify-between gap-3 pt-1">
           <Checkbox label="Remember me" checked={remember} onChange={(e) => setRemember(e.target.checked)}/>
-          <Link to="/forgot-password" className="text-sm font-medium text-primary-700 hover:text-primary-800">
+          <Link to="/forgot-password" className="shrink-0 whitespace-nowrap text-sm font-medium text-primary-700 hover:text-primary-800">
             Forgot password?
           </Link>
         </div>
