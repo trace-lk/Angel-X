@@ -34,7 +34,7 @@ export const Sidebar = ({ items, roleLabel, mobileOpen, onCloseMobile }) => {
       </div>
     </div>);
     return (<>
-      <aside className="hidden w-64 shrink-0 border-r border-slate-100 bg-white lg:block">{content}</aside>
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 border-r border-slate-100 bg-white lg:block">{content}</aside>
 
       {mobileOpen && (<div className="fixed inset-0 z-50 lg:hidden">
           <div className="absolute inset-0 bg-slate-900/50" onClick={onCloseMobile}/>
