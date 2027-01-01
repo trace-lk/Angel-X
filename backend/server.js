@@ -35,7 +35,7 @@ const allowedOrigins = [
     ...new Set([
         ...(process.env.FRONTEND_URI || "")
             .split(",")
-            .map((origin) => origin.trim())
+            .map((origin) => origin.trim().replace(/\/+$/, ""))
             .filter(Boolean),
         ...defaultProdOrigins,
     ]),
