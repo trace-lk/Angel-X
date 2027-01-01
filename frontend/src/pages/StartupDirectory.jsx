@@ -170,7 +170,7 @@ export const StartupDirectory = ({ basePath = "/investor" }) => {
             </p>
           </div>
 
-          {!isStartupViewer && <a href="#directory-results" className="inline-flex items-center gap-2 rounded-xl bg-primary-700 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-800"><span>Browse startups</span><ChevronRight className="size-4" /></a>}
+          {!isStartupViewer && <a href="https://www.tracesrilanka.lk/community/startups" className="inline-flex items-center gap-2 rounded-xl bg-primary-700 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-800"><span>TRACE Startup Directory</span><ChevronRight className="size-4" /></a>}
         </div>
 
         {!isStartupViewer && (

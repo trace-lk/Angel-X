@@ -28,8 +28,9 @@ const DOCUMENT_FIELD_CATEGORY = {
     other_documents: "OTHER",
 };
 const parseBoolean = (value) => {
-    if (value === true || value === "true" || value === "yes") return true;
-    if (value === false || value === "false" || value === "no") return false;
+    const normalized = String(value).trim().toLowerCase();
+    if (normalized === "true" || normalized === "yes") return true;
+    if (normalized === "false" || normalized === "no") return false;
     return undefined;
 };
 const parseList = (value) => {
@@ -149,16 +150,12 @@ const register = async (req, res) => {
 
         if (role === "INVESTOR") {
             if (!String(profileData.full_name || "").trim() ||
-                !String(profileData.country || "").trim() ||
-                !String(profileData.investment_capacity || "").trim()) {
-                return res.status(400).json({ success: false, message: "Full name, country, and available investment capacity are required" });
+                !String(profileData.country || "").trim()) {
+                return res.status(400).json({ success: false, message: "Full name and country are required" });
             }
-            const linkedin = String(profileData.linkedin_url || "").trim();
-            if (!/^https?:\/\/(www\.)?linkedin\.com\/in\/[A-Za-z0-9_%/-]+\/?$/i.test(linkedin)) {
-                return res.status(400).json({
-                    success: false,
-                    message: "A valid LinkedIn profile URL is required",
-                });
+            const bioWordCount = String(profileData.bio || "").trim().split(/\s+/).filter(Boolean).length;
+            if (bioWordCount < 20) {
+                return res.status(400).json({ success: false, message: "Short bio must contain at least 20 words" });
             }
             const domains = parseList(profileData.investment_domains);
             const sectors = parseList(profileData.preferred_sectors);
@@ -326,7 +323,8 @@ const register = async (req, res) => {
         if (!String(profileData.country || "").trim()) {
             return res.status(400).json({ success: false, message: "Country is required" });
         }
-        for (const field of ["website", "linkedin_url"]) {
+        const urlFields = role === "INVESTOR" ? ["website"] : ["website", "linkedin_url"];
+        for (const field of urlFields) {
             const fieldValue = String(profileData[field] || "").trim();
             if (!fieldValue) {
                 delete profileData[field];
@@ -355,9 +353,6 @@ const register = async (req, res) => {
             profileData[field] = value;
         }
         if (role === "INVESTOR") {
-            if (profileData.investment_capacity < 3000000) {
-                return res.status(400).json({ success: false, message: "Angel applications must meet the LKR 3,000,000 minimum investment-capacity guideline" });
-            }
             if (profileData.investment_range_min !== undefined &&
                 profileData.investment_range_max !== undefined &&
                 profileData.investment_range_max < profileData.investment_range_min) {

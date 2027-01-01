@@ -65,6 +65,7 @@ export const StartupSignup = () => {
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [journeyError, setJourneyError] = useState("");
   const [confirmations, setConfirmations] = useState({
     accuracy: false, terms_privacy: false, application_review_acknowledged: false,
     nda_acknowledged: false, investor_visibility_consent: false,
@@ -105,7 +106,16 @@ export const StartupSignup = () => {
 
   const next = (nextStep) => {
     setError("");
-    if (nextStep === "common" && !form.readiness_category) { setError("Select your startup journey."); return; }
+    const formElement = document.querySelector("[data-registration-form]");
+    const invalidFields = Array.from(formElement?.querySelectorAll("input, select, textarea") || [])
+      .filter((field) => !field.checkValidity());
+    invalidFields.forEach((field) => {
+      field.focus();
+      field.blur();
+    });
+    if (invalidFields.length) return;
+    if (nextStep === "common" && !form.readiness_category) { setJourneyError("Select your startup journey."); return; }
+    setJourneyError("");
     setStep(nextStep);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -195,7 +205,7 @@ export const StartupSignup = () => {
       />
       {!reviewing && <div className="mt-5"><div className="mb-2 flex justify-between text-xs font-medium text-slate-500"><span>Application progress</span><span>{progress} of 5</span></div><div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-primary-600 transition-all" style={{ width: `${progress * 20}%` }} /></div></div>}
       {error && <Alert tone="danger" className="mt-5">{error}</Alert>}
-      <form onSubmit={handleSubmit} className="mt-6 space-y-6">
+      <form data-registration-form noValidate onSubmit={handleSubmit} className="mt-6 space-y-6">
         {!reviewing ? (
           <>
             {step === "account" && <section className="space-y-4">
@@ -203,7 +213,7 @@ export const StartupSignup = () => {
               <div className="grid gap-4 sm:grid-cols-2">
                 <Input label="Email Address" type="email" required autoComplete="email" value={form.email} onChange={(e) => update("email", e.target.value)} />
                 <Input label="Password" type="password" required minLength={8} autoComplete="new-password" hint="At least 8 characters" value={form.password} onChange={(e) => update("password", e.target.value)} />
-                <Input label="Confirm Password" type="password" required minLength={8} autoComplete="new-password" value={form.confirmPassword} onChange={(e) => update("confirmPassword", e.target.value)} />
+                <Input label="Confirm Password" type="password" required minLength={8} autoComplete="new-password" value={form.confirmPassword} validate={(value) => value && value !== form.password ? "Passwords do not match." : ""} onChange={(e) => update("confirmPassword", e.target.value)} />
                 <Input label="Full Name of Lead Founder / Entrepreneur" required value={form.founder_name} onChange={(e) => update("founder_name", e.target.value)} />
                 <Input label="Current Profession / Designation" value={form.founder_designation} onChange={(e) => update("founder_designation", e.target.value)} />
                 <div>
@@ -214,7 +224,7 @@ export const StartupSignup = () => {
                   <datalist id="startup-country-options">{countryOptions.map((country) => <option key={country} value={country} />)}</datalist>
                 </div>
                 <Input label="City" value={form.city} onChange={(e) => update("city", e.target.value)} />
-                <Input label="Contact Number" type="tel" required placeholder="+94 77 123 4567" value={form.phone} onChange={(e) => update("phone", e.target.value)} />
+                <Input label="Contact Number" type="tel" required placeholder="+94 77 123 4567" value={form.phone} validate={(value) => value && !phonePattern.test(cleanPhone(value)) ? "Enter a valid phone number including its country code." : ""} onChange={(e) => update("phone", e.target.value)} />
                 <Input label="Co-founder Names" hint="Enter names separated by commas" value={form.co_founders} onChange={(e) => update("co_founders", e.target.value)} />
               </div>
               <div className="flex justify-end border-t border-slate-100 pt-5"><Button type="button" onClick={() => next("journey")}>Continue <ArrowRight className="size-4" /></Button></div>
@@ -227,11 +237,12 @@ export const StartupSignup = () => {
                   ["PRODUCT_SERVICE_READY", "My product/service is ready, and I need investment to launch.", "I have developed a product, prototype, MVP or service that is ready or nearly ready for the market, but I need investment to launch commercially.", "Technology product, mobile app, manufactured product or developed service."],
                   ["BUSINESS_READY", "My business is up and running, and I need investment to grow.", "I already have an operating business, customers or commercial activities, and I am looking for investment to expand, increase revenue or scale operations.", "Paying customers, sales revenue, production expansion or new-market entry."],
                 ].map(([value, title, description, examples]) => (
-                  <button type="button" key={value} onClick={() => update("readiness_category", value)} className={`rounded-2xl border p-5 text-left transition ${form.readiness_category === value ? "border-primary-500 bg-primary-50 ring-2 ring-primary-100" : "border-slate-200 hover:border-primary-300"}`}>
+                  <button type="button" key={value} onClick={() => { update("readiness_category", value); setJourneyError(""); }} className={`rounded-2xl border p-5 text-left transition ${form.readiness_category === value ? "border-primary-500 bg-primary-50 ring-2 ring-primary-100" : "border-slate-200 hover:border-primary-300"}`}>
                     <span className="block text-base font-semibold text-slate-900">{title}</span><span className="mt-2 block text-sm leading-6 text-slate-600">{description}</span><span className="mt-3 block text-xs text-slate-500">Examples: {examples}</span>
                   </button>
                 ))}
               </div>
+              {journeyError && <p className="text-xs text-danger-600">{journeyError}</p>}
               <div className="flex justify-between border-t border-slate-100 pt-5"><Button type="button" variant="secondary" onClick={() => setStep("account")}><ArrowLeft className="size-4" /> Back</Button><Button type="button" onClick={() => next("common")}>Continue <ArrowRight className="size-4" /></Button></div>
             </section>}
 
@@ -254,7 +265,7 @@ export const StartupSignup = () => {
                   <div className="min-w-0 flex-1"><Input label="Startup Logo" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" hint="Optional. PNG, JPG, JPEG or WEBP; up to 15 MB." onChange={(e) => { const selected = e.target.files?.[0] || null; if (selected && selected.size > 15 * 1024 * 1024) { setError("Startup logo must be 15 MB or smaller."); e.target.value = ""; return; } setError(""); setLogo(selected); }} />{logo && <button type="button" onClick={() => setLogo(null)} className="mt-2 inline-flex items-center gap-1 text-xs text-danger-600"><X className="size-3" />Remove logo</button>}</div>
                 </div>
               </div>
-              <div><Input label="Startup Domain" list="startup-domain-options" required value={form.industry} onChange={(e) => update("industry", e.target.value)} /><datalist id="startup-domain-options">{industryDomains.map((domain) => <option key={domain} value={domain} />)}</datalist></div>
+              <div><Input label="Startup Domain" list="startup-domain-options" required value={form.industry} validate={(value) => value && !industryDomains.includes(value) ? "Select a valid startup domain." : ""} onChange={(e) => update("industry", e.target.value)} /><datalist id="startup-domain-options">{industryDomains.map((domain) => <option key={domain} value={domain} />)}</datalist></div>
               {form.industry === "Other" && <Input label="Specify Other Startup Domain" required value={form.industry_other} onChange={(e) => update("industry_other", e.target.value)} />}
               <Input
                 label="Product / Service Name"
