@@ -121,6 +121,8 @@ app.use("/api/auth/login", strictAuthLimiter);
 app.use("/api/auth/register/startup", strictAuthLimiter);
 app.use("/api/auth/register/investor", strictAuthLimiter);
 app.use("/api/auth/forgot-password", strictAuthLimiter);
+app.use("/api/auth/resend-otp", strictAuthLimiter);
+app.use("/api/auth/verify-reset-otp", strictAuthLimiter);
 app.use("/api/auth/reset-password", strictAuthLimiter);
 app.use("/api/auth", authLimiter, authRoutes);
 app.use("/api", apiLimiter);

@@ -9,6 +9,8 @@ const{
     registerInvestor,
     login,
     forgotPassword,
+    resendResetOtp,
+    verifyResetOtp,
     resetPassword,
     changePassword,
     getMyApplication,
@@ -57,7 +59,13 @@ router.post("/login",
 );
 
 router.post("/forgot-password", [body("email").isEmail().withMessage("A valid email is required").normalizeEmail()], forgotPassword);
+router.post("/resend-otp", [body("email").isEmail().withMessage("A valid email is required").normalizeEmail()], resendResetOtp);
+router.post("/verify-reset-otp", [
+    body("email").isEmail().withMessage("A valid email is required").normalizeEmail(),
+    body("otp").isString().trim().matches(/^\d{6}$/).withMessage("Enter the 6-digit verification code"),
+], verifyResetOtp);
 router.post("/reset-password", [
+    body("email").optional().isEmail().withMessage("A valid email is required").normalizeEmail(),
     body("token").isString().trim().notEmpty().withMessage("A valid reset token is required"),
     body("password").isLength({ min: 8 }).withMessage("Password must contain at least 8 characters"),
 ], resetPassword);

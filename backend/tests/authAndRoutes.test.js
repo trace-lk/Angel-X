@@ -117,3 +117,120 @@ test("authorizeRole enforces role permissions with clean message", () => {
     guard({ user: { role: "TRACE ADMIN" } }, resAllowed, () => { nextCalled = true; });
     assert.equal(nextCalled, true);
 });
+
+const Otp = require("../models/Otp");
+const {
+    generateOtpCode,
+    hashOtp,
+    constantTimeEqual,
+    issueOtp,
+    verifyOtp,
+    consumeResetToken,
+} = require("../services/otpService");
+
+test("generateOtpCode creates 6-digit numeric codes and hashOtp is deterministic per email/purpose", () => {
+    const code = generateOtpCode();
+    assert.match(code, /^\d{6}$/);
+    const h1 = hashOtp("User@Example.com", "PASSWORD_RESET", code);
+    const h2 = hashOtp("user@example.com", "PASSWORD_RESET", code);
+    const h3 = hashOtp("user@example.com", "EMAIL_VERIFICATION", code);
+    assert.equal(h1, h2);
+    assert.notEqual(h1, h3);
+    assert.equal(constantTimeEqual(h1, h2), true);
+    assert.equal(constantTimeEqual(h1, h3), false);
+});
+
+test("issueOtp enforces 60-second resend cooldown", async () => {
+    const origFindOne = Otp.findOne;
+    const origDeleteMany = Otp.deleteMany;
+    const origCreate = Otp.create;
+    try {
+        Otp.findOne = () => ({
+            sort: async () => ({
+                verified_at: null,
+                last_sent_at: new Date(Date.now() - 10 * 1000),
+                expires_at: new Date(Date.now() + 240 * 1000),
+                resend_count: 0,
+            }),
+        });
+        const cooled = await issueOtp({ email: "user@example.com", purpose: "PASSWORD_RESET" });
+        assert.ok(cooled.cooldownRemaining > 0 && cooled.cooldownRemaining <= 60);
+
+        Otp.findOne = () => ({
+            sort: async () => null,
+        });
+        Otp.deleteMany = async () => ({ deletedCount: 0 });
+        Otp.create = async (doc) => ({ _id: "otp1", ...doc });
+        const fresh = await issueOtp({ email: "user@example.com", purpose: "PASSWORD_RESET" });
+        assert.match(fresh.otp, /^\d{6}$/);
+        assert.equal(fresh.record._id, "otp1");
+    } finally {
+        Otp.findOne = origFindOne;
+        Otp.deleteMany = origDeleteMany;
+        Otp.create = origCreate;
+    }
+});
+
+test("verifyOtp rejects expired or max-attempted OTPs, increments on mismatch, and issues single-use resetToken", async () => {
+    const origFindOne = Otp.findOne;
+    const origUpdateOne = Otp.updateOne;
+    const origFindOneAndUpdate = Otp.findOneAndUpdate;
+    try {
+        const otp = "482910";
+        const validHash = hashOtp("user@example.com", "PASSWORD_RESET", otp);
+
+        // Expired OTP
+        Otp.findOne = () => ({
+            sort: async () => ({
+                _id: "otp1",
+                otp_hash: validHash,
+                expires_at: new Date(Date.now() - 1000),
+                attempts: 0,
+            }),
+        });
+        assert.deepEqual(await verifyOtp({ email: "user@example.com", purpose: "PASSWORD_RESET", otp }), { valid: false });
+
+        // Max attempts reached
+        Otp.findOne = () => ({
+            sort: async () => ({
+                _id: "otp1",
+                otp_hash: validHash,
+                expires_at: new Date(Date.now() + 60000),
+                attempts: 5,
+            }),
+        });
+        assert.deepEqual(await verifyOtp({ email: "user@example.com", purpose: "PASSWORD_RESET", otp }), { valid: false });
+
+        // Wrong code increments attempts
+        let incremented = false;
+        Otp.findOne = () => ({
+            sort: async () => ({
+                _id: "otp1",
+                otp_hash: validHash,
+                expires_at: new Date(Date.now() + 60000),
+                attempts: 0,
+            }),
+        });
+        Otp.updateOne = async () => { incremented = true; };
+        const wrong = await verifyOtp({ email: "user@example.com", purpose: "PASSWORD_RESET", otp: "000000" });
+        assert.equal(wrong.valid, false);
+        assert.equal(incremented, true);
+
+        // Valid code issues resetToken and consumeResetToken consumes it once
+        Otp.findOneAndUpdate = async () => ({ _id: "otp1" });
+        const ok = await verifyOtp({ email: "user@example.com", purpose: "PASSWORD_RESET", otp });
+        assert.equal(ok.valid, true);
+        assert.equal(typeof ok.resetToken, "string");
+        assert.ok(ok.resetToken.length >= 32);
+
+        const consumedFirst = await consumeResetToken({ email: "user@example.com", resetToken: ok.resetToken });
+        assert.equal(consumedFirst, true);
+        Otp.findOneAndUpdate = async () => null;
+        const consumedSecond = await consumeResetToken({ email: "user@example.com", resetToken: ok.resetToken });
+        assert.equal(consumedSecond, false);
+    } finally {
+        Otp.findOne = origFindOne;
+        Otp.updateOne = origUpdateOne;
+        Otp.findOneAndUpdate = origFindOneAndUpdate;
+    }
+});

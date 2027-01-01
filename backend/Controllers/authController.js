@@ -7,7 +7,16 @@ const Document = require("../models/Document");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const { validationResult } = require("express-validator");
-const { sendEmail } = require("../services/emailService");
+const {
+    sendPasswordResetOtpEmail,
+    sendPasswordChangedEmail,
+} = require("../services/emailService");
+const {
+    issueOtp,
+    verifyOtp,
+    consumeResetToken,
+} = require("../services/otpService");
+const Otp = require("../models/Otp");
 const { notifyUsers } = require("../services/notificationService");
 const {
     industryDomains,
@@ -609,6 +618,31 @@ const login = async (req,res) => {
 }
 };
 
+const sendResetOtpForEmail = async (email) => {
+    const user = await User.findOne({ email }).select("_id email account_status");
+    if (!user || ["REJECTED", "SUSPENDED"].includes(user.account_status)) {
+        return { sent: false };
+    }
+
+    const issued = await issueOtp({ email, purpose: "PASSWORD_RESET" });
+    if (issued.cooldownRemaining) {
+        return { cooldownRemaining: issued.cooldownRemaining };
+    }
+    if (issued.rateLimited) {
+        return { rateLimited: true };
+    }
+
+    try {
+        await sendPasswordResetOtpEmail({ to: user.email, otp: issued.otp });
+    } catch (emailError) {
+        await Otp.findByIdAndDelete(issued.record._id).catch(() => {});
+        console.error("Failed to send password reset OTP email:", emailError.message);
+        throw emailError;
+    }
+
+    return { sent: true };
+};
+
 const forgotPassword = async (req, res) => {
     try {
         const errors = validationResult(req);
@@ -619,46 +653,70 @@ const forgotPassword = async (req, res) => {
             });
         }
         const email = String(req.body.email || "").trim().toLowerCase();
-        const user = await User.findOne({ email });
+        const result = await sendResetOtpForEmail(email);
 
-        if (user) {
-            const token = crypto.randomBytes(32).toString("hex");
-
-            user.reset_token = crypto.createHash("sha256").update(token).digest("hex");
-            user.reset_token_expires = Date.now() + 60 * 60 * 1000;
-            await user.save();
-
-            const primaryFrontendUrl = (process.env.FRONTEND_URI || "http://localhost:5173")
-                .split(",")[0]
-                .trim()
-                .replace(/\/+$/, "");
-            const resetUrl = `${primaryFrontendUrl}/reset-password/${token}`;
-
-            try {
-                await sendEmail({
-                    to: user.email,
-                    subject: "TRACE Angel X - Reset Your Password",
-                    html: `
-                        <h2>Reset your password</h2>
-                        <p>Click the link below to reset your TRACE Angel X password. This link expires in 1 hour.</p>
-                        <p><a href="${resetUrl}">${resetUrl}</a></p>
-                    `,
-                });
-            } catch (emailError) {
-                console.error("Failed to send reset email:", emailError);
-            }
+        if (result.cooldownRemaining) {
+            return res.status(429).json({
+                success: false,
+                message: `Please wait ${result.cooldownRemaining} seconds before requesting a new verification code.`,
+                cooldownSeconds: result.cooldownRemaining,
+            });
+        }
+        if (result.rateLimited) {
+            return res.status(429).json({
+                success: false,
+                message: "Too many verification code requests. Please try again later.",
+            });
         }
 
-        res.json({
+        return res.json({
             success: true,
-            message: "If an account with that email exists, a reset link has been sent.",
+            message: "If an account with that email exists, a 6-digit verification code has been sent.",
         });
     } catch (error) {
-        console.error(error);
+        console.error("Forgot password error:", error.message);
 
-        res.status(500).json({
+        return res.status(500).json({
             success: false,
             message: "Failed to process password reset request",
+        });
+    }
+};
+
+const resendResetOtp = async (req, res) => {
+    return forgotPassword(req, res);
+};
+
+const verifyResetOtp = async (req, res) => {
+    try {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            return res.status(400).json({
+                success: false,
+                message: errors.array()[0]?.msg || "A valid email and 6-digit verification code are required",
+            });
+        }
+        const email = String(req.body.email || "").trim().toLowerCase();
+        const otp = String(req.body.otp || "").trim();
+
+        const verification = await verifyOtp({ email, purpose: "PASSWORD_RESET", otp });
+        if (!verification.valid) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid or expired verification code",
+            });
+        }
+
+        return res.json({
+            success: true,
+            message: "Verification code confirmed",
+            resetToken: verification.resetToken,
+        });
+    } catch (error) {
+        console.error("Verify reset OTP error:", error.message);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to verify code",
         });
     }
 };
@@ -669,38 +727,60 @@ const resetPassword = async (req, res) => {
         if (!errors.isEmpty()) {
             return res.status(400).json({
                 success: false,
-                message: errors.array()[0]?.msg || "A valid token and password are required",
+                message: errors.array()[0]?.msg || "A valid reset authorization and password are required",
             });
         }
+        const email = String(req.body.email || "").trim().toLowerCase();
         const token = String(req.body.token || "").trim();
         const password = String(req.body.password || "");
 
         if (!token || !password || password.length < 8) {
             return res.status(400).json({
                 success: false,
-                message: "A valid token and a password of at least 8 characters are required",
+                message: "A valid verification token and a password of at least 8 characters are required",
             });
         }
 
-        const hashedToken = crypto.createHash("sha256").update(token).digest("hex");
-
-        const user = await User.findOne({
-            reset_token: hashedToken,
-            reset_token_expires: { $gt: Date.now() },
-        });
+        let user = null;
+        if (email) {
+            const consumed = await consumeResetToken({ email, resetToken: token });
+            if (consumed) {
+                user = await User.findOne({ email });
+            }
+        } else {
+            const hashedToken = crypto.createHash("sha256").update(token).digest("hex");
+            user = await User.findOne({
+                reset_token: hashedToken,
+                reset_token_expires: { $gt: Date.now() },
+            });
+        }
 
         if (!user) {
             return res.status(400).json({
                 success: false,
-                message: "This reset link is invalid or has expired",
+                message: "This verification session is invalid or has expired",
+            });
+        }
+
+        const isSamePassword = await bcrypt.compare(password, user.password_hash);
+        if (isSamePassword) {
+            return res.status(400).json({
+                success: false,
+                message: "New password must be different from your current password",
             });
         }
 
         user.password_hash = await bcrypt.hash(password, 12);
         user.token_version = (user.token_version || 0) + 1;
+        user.password_changed_at = new Date();
         user.reset_token = undefined;
         user.reset_token_expires = undefined;
         await user.save();
+
+        await Otp.deleteMany({ email: user.email, purpose: "PASSWORD_RESET" }).catch(() => {});
+        sendPasswordChangedEmail({ to: user.email }).catch((err) => {
+            console.error("Failed to send password changed email:", err.message);
+        });
 
         res.json({
             success: true,
@@ -756,6 +836,8 @@ module.exports = {
     registerInvestor,
     login,
     forgotPassword,
+    resendResetOtp,
+    verifyResetOtp,
     resetPassword,
     changePassword,
     getMyApplication,
