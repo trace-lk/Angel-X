@@ -1,3 +1,4 @@
+const fs = require("fs");
 const crypto = require("crypto");
 const User = require("../models/User");
 const Startup = require("../models/Startup");
@@ -42,6 +43,57 @@ const parseList = (value) => {
     }
     return value.split(",").map((item) => item.trim()).filter(Boolean);
 };
+const cleanupUploadedFiles = (filesObj) => {
+    if (!filesObj || typeof filesObj !== "object") return;
+    Object.values(filesObj).forEach((files) => {
+        if (!Array.isArray(files)) return;
+        files.forEach((file) => {
+            if (file?.path) {
+                fs.promises.unlink(file.path).catch(() => {});
+            }
+        });
+    });
+};
+
+const pickAllowedFields = (source, allowedFields) => {
+    const picked = {};
+    for (const field of allowedFields) {
+        if (Object.prototype.hasOwnProperty.call(source, field) && source[field] !== undefined) {
+            picked[field] = source[field];
+        }
+    }
+    return picked;
+};
+
+const STARTUP_REGISTER_FIELDS = [
+    "startup_name", "founder_name", "founder_designation", "co_founders",
+    "registered_business_name", "company_registration_number",
+    "official_email", "phone", "website", "linkedin_url", "logo_url", "location",
+    "country", "city", "industry", "industry_other", "product_service_name",
+    "description", "problem", "solution", "product_service", "estimated_unit_cost",
+    "expected_selling_price", "product_status", "business_operating_duration",
+    "detailed_business_description", "intellectual_property_status",
+    "current_challenges", "future_business_plans", "business_plan_url",
+    "supporting_document_urls", "target_market", "business_model", "competitors",
+    "current_achievements", "demo_url", "startup_stage", "investment_seeking",
+    "investment_amount", "equity_percentage", "equity_negotiable",
+    "previous_investment", "funding_stage", "revenue_ytd", "investment_use",
+    "funding_requirements", "readiness_category", "investor_visibility_consent",
+    "registration_confirmations",
+];
+
+const INVESTOR_REGISTER_FIELDS = [
+    "full_name", "organization", "designation", "official_email", "phone",
+    "linkedin_url", "location", "country", "city", "bio", "investment_experience",
+    "has_prior_investment_experience", "investment_domains", "investment_domain_other",
+    "preferred_sectors", "preferred_sector_other", "investment_stages", "investment_stage_other",
+    "investment_ticket_size", "investment_ticket_size_other", "investment_range_min",
+    "investment_range_max", "investment_capacity", "minimum_deal_amount",
+    "geographic_interests", "geographic_interest_other", "areas_of_expertise",
+    "expertise_other", "strategic_contributions", "strategic_support_other",
+    "registration_confirmations",
+];
+
 const hasValidHttpUrl = (value) => {
     if (!value) return true;
     try {
@@ -66,6 +118,7 @@ const generateToken = (user) => {
 };
 
 const register = async (req, res) => {
+    let registrationSucceeded = false;
     try{
         const errors = validationResult(req);
 
@@ -344,8 +397,9 @@ const register = async (req, res) => {
 
         if (role === "STARTUP") {
             startup = await Startup.create({
-                ...profileData,
+                ...pickAllowedFields(profileData, STARTUP_REGISTER_FIELDS),
                 user: user._id,
+                nda_status: "PENDING",
                 investment_success: undefined,
                 programme_sources: ["ANGEL_X"],
                 investor_directory_visibility: "HIDDEN",
@@ -359,7 +413,7 @@ const register = async (req, res) => {
 
         if (role === "INVESTOR") {
             await Investor.create({
-                ...profileData,
+                ...pickAllowedFields(profileData, INVESTOR_REGISTER_FIELDS),
                 user: user._id,
                 visibility: "PRIVATE",
                 nda_status: "PENDING",
@@ -406,6 +460,7 @@ const register = async (req, res) => {
         });
     }
 
+    registrationSucceeded = true;
     res.status(201).json({
         success: true,
         message: "Registration submitted successfully. Your account is awaiting TRACE Approval",
@@ -424,6 +479,10 @@ const register = async (req, res) => {
             success: false,
             message: error.message || "Registration failed. Please try again.",
         });
+    } finally {
+        if (!registrationSucceeded) {
+            cleanupUploadedFiles(req.files);
+        }
     }
 };
 
@@ -521,6 +580,13 @@ const login = async (req,res) => {
         });
     }
 
+    if (["SUSPENDED", "REJECTED"].includes(user.account_status)) {
+        return res.status(403).json({
+            success: false,
+            message: "Your account is not permitted to sign in. Please contact TRACE support.",
+        });
+    }
+
     user.last_login = new Date();
     await user.save();
 
@@ -567,7 +633,11 @@ const forgotPassword = async (req, res) => {
             user.reset_token_expires = Date.now() + 60 * 60 * 1000;
             await user.save();
 
-            const resetUrl = `${process.env.FRONTEND_URI || "http://localhost:5173"}/reset-password/${token}`;
+            const primaryFrontendUrl = (process.env.FRONTEND_URI || "http://localhost:5173")
+                .split(",")[0]
+                .trim()
+                .replace(/\/+$/, "");
+            const resetUrl = `${primaryFrontendUrl}/reset-password/${token}`;
 
             try {
                 await sendEmail({

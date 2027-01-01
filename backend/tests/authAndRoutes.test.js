@@ -81,6 +81,24 @@ test("authenticate rejects revoked token_version and accepts matching token_vers
         await authenticate(reqFresh, resFresh, () => { nextCalled = true; });
         assert.equal(nextCalled, true);
         assert.equal(reqFresh.user.id, "u1");
+
+        const missingTvToken = jwt.sign({ id: "u1", role: "STARTUP" }, process.env.JWT_SECRET);
+        const reqMissingTv = { headers: { authorization: `Bearer ${missingTvToken}` } };
+        const resMissingTv = createMockRes();
+        let missingTvNext = false;
+        await authenticate(reqMissingTv, resMissingTv, () => { missingTvNext = true; });
+        assert.equal(missingTvNext, false);
+        assert.equal(resMissingTv.statusCode, 401);
+
+        User.findById = () => ({
+            select: async () => ({ _id: "u1", role: "STARTUP", token_version: 2, account_status: "SUSPENDED" }),
+        });
+        const reqSuspended = { headers: { authorization: `Bearer ${freshToken}` } };
+        const resSuspended = createMockRes();
+        let suspendedNext = false;
+        await authenticate(reqSuspended, resSuspended, () => { suspendedNext = true; });
+        assert.equal(suspendedNext, false);
+        assert.equal(resSuspended.statusCode, 401);
     } finally {
         User.findById = originalFindById;
     }

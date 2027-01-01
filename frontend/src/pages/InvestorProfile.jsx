@@ -13,7 +13,7 @@ import { FileUpload } from "@/components/FileUpload";
 import { PageLoader } from "@/components/Spinner";
 import { ProtectedImage } from "@/components/ProtectedImage";
 import { getMyProfile, updateInvestorProfile } from "@/api/profile";
-import { getErrorMessage } from "@/lib/api";
+import { getErrorMessage, safeHref } from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
 import {
   countryOptions,
@@ -266,7 +266,7 @@ export const InvestorProfile = () => {
             </div>
             {(investor.designation || investor.bio) && <p className="mt-5 max-w-xl text-base leading-relaxed text-slate-600">{investor.designation}{investor.designation && investor.bio ? " · " : ""}{investor.bio}</p>}
             <div className="mt-6 flex flex-wrap items-center gap-3">
-              {investor.linkedin_url && <a href={/^https?:\/\//i.test(investor.linkedin_url) ? investor.linkedin_url : `https://${investor.linkedin_url}`} target="_blank" rel="noreferrer" className="flex size-11 items-center justify-center rounded-xl border border-violet-100 bg-white text-slate-600 shadow-sm hover:text-violet-700" aria-label="LinkedIn profile"><Network className="size-5"/></a>}
+              {safeHref(investor.linkedin_url) && <a href={safeHref(investor.linkedin_url)} target="_blank" rel="noopener noreferrer" className="flex size-11 items-center justify-center rounded-xl border border-violet-100 bg-white text-slate-600 shadow-sm hover:text-violet-700" aria-label="LinkedIn profile"><Network className="size-5"/></a>}
               {investor.organization && <span className="flex size-11 items-center justify-center rounded-xl border border-violet-100 bg-white text-slate-600 shadow-sm" title={investor.organization}><BriefcaseBusiness className="size-5"/></span>}
             </div>
           </div>

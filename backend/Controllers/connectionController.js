@@ -257,7 +257,8 @@ const createConnectionRequest = async (req, res) => {
 
 const getAllConnections = async (req, res) => {
     try {
-        const { status, source } = req.query;
+        const status = typeof req.query.status === "string" ? req.query.status.trim() : "";
+        const source = typeof req.query.source === "string" ? req.query.source.trim() : "";
         const filter = {};
         if (status) filter.status = status;
         if (source) filter.source = source;

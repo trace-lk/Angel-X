@@ -19,15 +19,23 @@ const authenticate = async (req, res, next) => {
             process.env.JWT_SECRET
         );
 
-        const user = await User.findById(decoded.id).select("token_version account_status");
-        if (!user || (decoded.tv !== undefined && (user.token_version || 0) !== decoded.tv)) {
+        const user = await User.findById(decoded.id).select("token_version account_status role");
+        if (
+            !user ||
+            ["SUSPENDED", "REJECTED"].includes(user.account_status) ||
+            (user.token_version || 0) !== decoded.tv
+        ) {
             return res.status(401).json({
                 success: false,
                 message: "Invalid or expired token",
             });
         }
 
-        req.user = decoded;
+        req.user = {
+            ...decoded,
+            id: String(user._id || decoded.id),
+            role: user.role || decoded.role,
+        };
 
         next();
     }catch (error){

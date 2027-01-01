@@ -15,7 +15,7 @@ import { PageLoader } from "@/components/Spinner";
 import { StageSelector } from "@/components/StageSelector";
 import { ProtectedImage } from "@/components/ProtectedImage";
 import { getMyProfile, updateStartupProfile } from "@/api/profile";
-import { getErrorMessage } from "@/lib/api";
+import { getErrorMessage, safeHref } from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
 import { applyCountryCallingCode, countryOptions, industryDomains } from "@/data/registrationOptions";
 import { submitPitch } from "@/api/programme";
@@ -277,8 +277,8 @@ export const StartupProfile = () => {
               </div>
               {startup.description && <p className="mt-5 max-w-xl text-base leading-relaxed text-slate-600">{startup.description}</p>}
               <div className="mt-6 flex flex-wrap items-center gap-3">
-                {startup.website && <a href={/^https?:\/\//i.test(startup.website) ? startup.website : `https://${startup.website}`} target="_blank" rel="noreferrer" className="flex size-11 items-center justify-center rounded-xl border border-violet-100 bg-white text-slate-600 shadow-sm hover:text-violet-700" aria-label="Startup website"><Globe2 className="size-5"/></a>}
-                {startup.linkedin_url && <a href={/^https?:\/\//i.test(startup.linkedin_url) ? startup.linkedin_url : `https://${startup.linkedin_url}`} target="_blank" rel="noreferrer" className="flex size-11 items-center justify-center rounded-xl border border-violet-100 bg-white text-slate-600 shadow-sm hover:text-violet-700" aria-label="LinkedIn profile"><Network className="size-5"/></a>}
+                {safeHref(startup.website) && <a href={safeHref(startup.website)} target="_blank" rel="noopener noreferrer" className="flex size-11 items-center justify-center rounded-xl border border-violet-100 bg-white text-slate-600 shadow-sm hover:text-violet-700" aria-label="Startup website"><Globe2 className="size-5"/></a>}
+                {safeHref(startup.linkedin_url) && <a href={safeHref(startup.linkedin_url)} target="_blank" rel="noopener noreferrer" className="flex size-11 items-center justify-center rounded-xl border border-violet-100 bg-white text-slate-600 shadow-sm hover:text-violet-700" aria-label="LinkedIn profile"><Network className="size-5"/></a>}
               </div>
             </div>
             <div className="relative flex h-64 items-center justify-center overflow-hidden rounded-2xl border border-violet-100 bg-white p-8 shadow-lg sm:h-80 lg:h-96">

@@ -173,7 +173,15 @@ const updateEvent = async (req, res) => {
             return res.status(400).json({ success: false, message: "Invalid event ID" });
         }
 
-        const updates = { ...req.body };
+        const allowedEventFields = [
+            "event_name", "event_type", "description", "full_description", "highlights",
+            "agenda", "event_date", "start_time", "end_time", "venue", "address",
+            "meeting_link", "speaker", "status", "target_audience", "cohort",
+            "image_url", "photos", "materials", "public_listing",
+        ];
+        const updates = Object.fromEntries(
+            Object.entries(req.body || {}).filter(([field]) => allowedEventFields.includes(field))
+        );
         const publicListing = parsePublicListing(updates.public_listing);
         if (publicListing.error) return res.status(400).json({ success: false, message: publicListing.error });
         if (publicListing.value !== undefined) updates.public_listing = publicListing.value;
@@ -230,7 +238,7 @@ const updateEvent = async (req, res) => {
             }
         }
 
-        const event = await Event.findByIdAndUpdate(id, updates, { new: true, runValidators: true });
+        const event = await Event.findByIdAndUpdate(id, { $set: updates }, { new: true, runValidators: true });
 
         if (!event) {
             return res.status(404).json({ success: false, message: "Event not found" });
@@ -323,7 +331,7 @@ const getPublicEventById = async (req, res) => {
 
 const getEvents = async (req, res) => {
     try {
-        const { status } = req.query;
+        const status = typeof req.query.status === "string" ? req.query.status.trim() : "";
         const filter = {};
 
         if (status) filter.status = status;
@@ -488,9 +496,45 @@ const addEventMaterials = async (req, res) => {
             return res.status(400).json({ success: false, message: "Invalid event ID" });
         }
 
+        const isSafeAssetUrl = (value) => {
+            const raw = String(value || "").trim();
+            if (!raw) return false;
+            if (raw.startsWith("/uploads/")) return /^\/uploads\/[A-Za-z0-9._-]+$/.test(raw);
+            try {
+                return ["http:", "https:"].includes(new URL(raw).protocol);
+            } catch {
+                return false;
+            }
+        };
+
         const update = {};
-        if (photos) update.$push = { ...(update.$push || {}), photos: { $each: photos } };
-        if (materials) update.$push = { ...(update.$push || {}), materials: { $each: materials } };
+        if (photos !== undefined) {
+            if (!Array.isArray(photos) || photos.some((p) => !isSafeAssetUrl(p))) {
+                return res.status(400).json({ success: false, message: "Photos must be an array of valid http(s) or upload URLs" });
+            }
+            if (photos.length) {
+                update.$push = { ...(update.$push || {}), photos: { $each: photos.map((p) => String(p).trim()) } };
+            }
+        }
+        if (materials !== undefined) {
+            if (!Array.isArray(materials) || materials.some((m) => !m || typeof m !== "object" || !String(m.title || "").trim() || !isSafeAssetUrl(m.url))) {
+                return res.status(400).json({ success: false, message: "Materials must be an array of items with title and valid URL" });
+            }
+            if (materials.length) {
+                update.$push = {
+                    ...(update.$push || {}),
+                    materials: {
+                        $each: materials.map((m) => ({
+                            title: String(m.title).trim().slice(0, 200),
+                            url: String(m.url).trim(),
+                        })),
+                    },
+                };
+            }
+        }
+        if (!update.$push) {
+            return res.status(400).json({ success: false, message: "Provide photos or materials to add" });
+        }
 
         const event = await Event.findByIdAndUpdate(id, update, { new: true });
 

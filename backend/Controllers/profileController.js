@@ -2,6 +2,52 @@ const Startup = require("../models/Startup");
 const Investor = require("../models/Investor");
 const { industryDomains, investmentDomains } = require("../config/registrationOptions");
 
+const hasValidHttpUrl = (value) => {
+    if (!value) return true;
+    try {
+        return ["http:", "https:"].includes(new URL(String(value).trim()).protocol);
+    } catch {
+        return false;
+    }
+};
+
+const STARTUP_EDITABLE_FIELDS = [
+    "startup_name", "founder_name", "founder_designation", "co_founders",
+    "registered_business_name", "company_registration_number",
+    "official_email", "phone", "website", "linkedin_url", "location",
+    "country", "city", "industry", "industry_other", "product_service_name",
+    "description", "problem", "solution", "product_service", "estimated_unit_cost",
+    "expected_selling_price", "product_status", "business_operating_duration",
+    "detailed_business_description", "intellectual_property_status",
+    "current_challenges", "future_business_plans", "business_plan_url",
+    "supporting_document_urls", "target_market", "business_model", "competitors",
+    "current_achievements", "demo_url", "startup_stage", "investment_seeking",
+    "investment_amount", "equity_percentage", "equity_negotiable",
+    "previous_investment", "funding_stage", "revenue_ytd", "investment_use",
+    "funding_requirements", "readiness_category", "investor_visibility_consent",
+];
+
+const INVESTOR_EDITABLE_FIELDS = [
+    "full_name", "organization", "designation", "official_email", "phone",
+    "linkedin_url", "location", "country", "city", "bio", "investment_experience",
+    "has_prior_investment_experience", "investment_domains", "investment_domain_other",
+    "preferred_sectors", "preferred_sector_other", "investment_stages", "investment_stage_other",
+    "investment_ticket_size", "investment_ticket_size_other", "investment_range_min",
+    "investment_range_max", "investment_capacity", "minimum_deal_amount",
+    "geographic_interests", "geographic_interest_other", "areas_of_expertise",
+    "expertise_other", "strategic_contributions", "strategic_support_other",
+];
+
+const pickAllowedFields = (source, allowedFields) => {
+    const picked = {};
+    for (const field of allowedFields) {
+        if (Object.prototype.hasOwnProperty.call(source, field) && source[field] !== undefined) {
+            picked[field] = source[field];
+        }
+    }
+    return picked;
+};
+
 const getMyProfile = async (req, res) => {
     try{
         if (req.user.role === "STARTUP") {
@@ -50,9 +96,17 @@ const createStartupProfile = async (req, res) => {
         }
 
         const startupData = {
-            ...req.body,
+            ...pickAllowedFields(req.body, STARTUP_EDITABLE_FIELDS),
             user: req.user.id,
+            nda_status: "PENDING",
             investment_success: undefined,
+            programme_sources: ["ANGEL_X"],
+            investor_directory_visibility: "HIDDEN",
+            evaluation_status: "APPLICATION_RECEIVED",
+            pitch_status: "NOT_SUBMITTED",
+            equity_visibility_approved: false,
+            investment_amount_visibility_approved: false,
+            pitch_visibility_approved: false,
         };
 
         const startup = await Startup.create(startupData);
@@ -98,22 +152,20 @@ const updateStartupProfile = async (req, res) => {
             }
         }
 
-        const editableFields = [
-            "startup_name", "founder_name", "founder_designation", "co_founders",
-            "registered_business_name", "company_registration_number",
-            "official_email", "phone", "website", "linkedin_url", "logo_url", "location",
-            "country", "city", "industry", "industry_other", "product_service_name",
-            "description", "problem", "solution", "product_service", "estimated_unit_cost",
-            "expected_selling_price", "product_status", "business_operating_duration",
-            "detailed_business_description", "intellectual_property_status",
-            "current_challenges", "future_business_plans", "business_plan_url",
-            "supporting_document_urls",
-            "target_market",
-            "business_model", "competitors", "current_achievements", "demo_url", "startup_stage",
-            "investment_seeking", "investment_amount", "equity_percentage", "equity_negotiable",
-            "previous_investment", "funding_stage", "revenue_ytd", "investment_use",
-            "funding_requirements", "readiness_category", "investor_visibility_consent",
-        ];
+        const editableFields = STARTUP_EDITABLE_FIELDS;
+        for (const urlField of ["website", "linkedin_url", "demo_url", "business_plan_url"]) {
+            if (Object.prototype.hasOwnProperty.call(req.body, urlField)) {
+                const rawUrl = String(req.body[urlField] || "").trim();
+                if (rawUrl && !hasValidHttpUrl(rawUrl)) {
+                    return res.status(400).json({ success: false, message: `Enter a valid http(s) URL for ${urlField.replace(/_/g, " ")}` });
+                }
+            }
+        }
+        if (Array.isArray(req.body.supporting_document_urls)) {
+            if (req.body.supporting_document_urls.some((u) => String(u || "").trim() && !hasValidHttpUrl(u))) {
+                return res.status(400).json({ success: false, message: "Supporting document URLs must be valid http(s) URLs" });
+            }
+        }
         const startupMoneyFields = ["investment_amount", "equity_percentage", "previous_investment", "revenue_ytd", "estimated_unit_cost", "expected_selling_price"];
         for (const field of startupMoneyFields) {
             if (!Object.prototype.hasOwnProperty.call(req.body, field)) continue;
@@ -193,8 +245,10 @@ const updateStartupProfile = async (req, res) => {
             }
 
             const investorData = {
+                ...pickAllowedFields(req.body, INVESTOR_EDITABLE_FIELDS),
                 user: req.user.id,
-                ...req.body,
+                nda_status: "PENDING",
+                visibility: "PRIVATE",
             };
 
             const investor = await Investor.create(investorData);
@@ -286,16 +340,7 @@ const updateInvestorProfile = async (req, res) => {
             });
         }
 
-        const editableFields = [
-            "full_name", "organization", "designation", "official_email", "phone",
-            "linkedin_url", "location", "country", "city", "bio", "investment_experience",
-            "has_prior_investment_experience", "investment_domains", "investment_domain_other",
-            "preferred_sectors", "preferred_sector_other", "investment_stages", "investment_stage_other",
-            "investment_ticket_size", "investment_ticket_size_other", "investment_range_min",
-            "investment_range_max", "investment_capacity", "minimum_deal_amount",
-            "geographic_interests", "geographic_interest_other", "areas_of_expertise",
-            "expertise_other", "strategic_contributions", "strategic_support_other",
-        ];
+        const editableFields = INVESTOR_EDITABLE_FIELDS;
         const investorMoneyFields = ["investment_range_min", "investment_range_max", "investment_capacity", "investment_ticket_size_other"];
         for (const field of investorMoneyFields) {
             if (!Object.prototype.hasOwnProperty.call(req.body, field)) continue;

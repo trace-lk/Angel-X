@@ -6,6 +6,10 @@ const Investor = require("../models/Investor");
 const { notifyUser, notifyUsers, logAdminActivity } = require("../services/notificationService");
 const { sendEmail } = require("../services/emailService");
 
+const escapeHtml = (value) => String(value || "").replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+}[character]));
+
 const createInquiry = async (req, res) => {
     try {
         const { category, subject, message } = req.body;
@@ -58,7 +62,7 @@ const getMyInquiries = async (req, res) => {
 
 const getAllInquiries = async (req, res) => {
     try {
-        const { status } = req.query;
+        const status = typeof req.query.status === "string" ? req.query.status.trim() : "";
         const filter = status ? { status } : {};
 
         const inquiries = await Inquiry.find(filter)
@@ -138,7 +142,7 @@ const respondToInquiry = async (req, res) => {
             await sendEmail({
                 to: inquiry.user.email,
                 subject: `TRACE Angel X - Re: ${inquiry.subject}`,
-                html: `<p>${message}</p>`,
+                html: `<p>${escapeHtml(message)}</p>`,
             });
         } catch (emailError) {
             console.error("Failed to send inquiry response email:", emailError);
@@ -267,7 +271,7 @@ const rejectInquiryWithFeedback = async (req, res) => {
             await sendEmail({
                 to: inquiry.user.email,
                 subject: `TRACE Angel X - Feedback on Your Inquiry: ${inquiry.subject}`,
-                html: `<p>Your inquiry could not be approved/forwarded as submitted. Here is guidance from the TRACE team on how to improve it:</p><p>${inquiry.rejection_feedback}</p>`,
+                html: `<p>Your inquiry could not be approved/forwarded as submitted. Here is guidance from the TRACE team on how to improve it:</p><p>${escapeHtml(inquiry.rejection_feedback)}</p>`,
             });
         } catch (emailError) {
             console.error("Failed to send inquiry rejection feedback email:", emailError);

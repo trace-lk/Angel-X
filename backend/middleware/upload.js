@@ -12,6 +12,32 @@ if (!fs.existsSync(uploadDir)) {
     fs.mkdirSync(uploadDir, { recursive: true });
 }
 
+const ALLOWED_EXTENSION_MIMES = {
+    ".pdf": ["application/pdf"],
+    ".doc": ["application/msword"],
+    ".docx": ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
+    ".ppt": ["application/vnd.ms-powerpoint"],
+    ".pptx": ["application/vnd.openxmlformats-officedocument.presentationml.presentation"],
+    ".xls": ["application/vnd.ms-excel"],
+    ".xlsx": ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
+    ".png": ["image/png"],
+    ".jpg": ["image/jpeg", "image/jpg"],
+    ".jpeg": ["image/jpeg", "image/jpg"],
+    ".webp": ["image/webp"],
+    ".gif": ["image/gif"],
+    ".avif": ["image/avif"],
+    ".mp4": ["video/mp4"],
+    ".webm": ["video/webm"],
+    ".mov": ["video/quicktime"],
+};
+
+const IMAGE_EXTENSION_MIMES = {
+    ".png": ["image/png"],
+    ".jpg": ["image/jpeg", "image/jpg"],
+    ".jpeg": ["image/jpeg", "image/jpg"],
+    ".webp": ["image/webp"],
+};
+
 const storage = multer.diskStorage({
     destination: (req, file, cb) => {
         if (!fs.existsSync(uploadDir)) {
@@ -21,65 +47,39 @@ const storage = multer.diskStorage({
     },
     filename: (req, file, cb) => {
         const unique = `${Date.now()}-${crypto.randomUUID()}`;
-        cb(null, `${unique}${path.extname(file.originalname)}`);
+        const ext = path.extname(file.originalname).toLowerCase();
+        const safeExt = Object.prototype.hasOwnProperty.call(ALLOWED_EXTENSION_MIMES, ext) ? ext : "";
+        cb(null, `${unique}${safeExt}`);
     },
 });
-
-const allowedTypes = [
-    "application/pdf",
-    "application/msword",
-    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    "application/vnd.ms-powerpoint",
-    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-    "application/vnd.ms-excel",
-    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    "image/png",
-    "image/jpeg",
-    "image/jpg",
-    "image/webp",
-    "image/gif",
-    "image/avif",
-    "video/mp4",
-    "video/webm",
-    "video/quicktime",
-];
 
 const upload = multer({
     storage,
     limits: { fileSize: 15 * 1024 * 1024 },
     fileFilter: (req, file, cb) => {
+        const extension = path.extname(file.originalname).toLowerCase();
         if (file.fieldname === "startup_logo") {
-            const extension = path.extname(file.originalname).toLowerCase();
-            const logoTypes = {
-                ".png": ["image/png"],
-                ".jpg": ["image/jpeg", "image/jpg"],
-                ".jpeg": ["image/jpeg", "image/jpg"],
-                ".webp": ["image/webp"],
-            };
-            if (!logoTypes[extension]?.includes(file.mimetype)) {
+            if (!IMAGE_EXTENSION_MIMES[extension]?.includes(file.mimetype)) {
                 const error = new Error("Startup logo must be a PNG, JPG, JPEG, or WEBP image");
                 error.status = 400;
                 return cb(error);
             }
+            return cb(null, true);
         }
         if (file.fieldname === "profile_photo") {
-            const extension = path.extname(file.originalname).toLowerCase();
-            const photoTypes = {
-                ".png": ["image/png"],
-                ".jpg": ["image/jpeg", "image/jpg"],
-                ".jpeg": ["image/jpeg", "image/jpg"],
-                ".webp": ["image/webp"],
-            };
-            if (!photoTypes[extension]?.includes(file.mimetype)) {
+            if (!IMAGE_EXTENSION_MIMES[extension]?.includes(file.mimetype)) {
                 const error = new Error("Angel photo must be a PNG, JPG, JPEG, or WEBP image");
                 error.status = 400;
                 return cb(error);
             }
-        }
-        if (allowedTypes.includes(file.mimetype)) {
             return cb(null, true);
         }
-        cb(new Error("Unsupported file type"));
+        if (ALLOWED_EXTENSION_MIMES[extension]?.includes(file.mimetype)) {
+            return cb(null, true);
+        }
+        const error = new Error("Unsupported file type or extension");
+        error.status = 400;
+        cb(error);
     },
 });
 

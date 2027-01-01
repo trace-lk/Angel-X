@@ -12,7 +12,7 @@ import { PageLoader } from "@/components/Spinner";
 import { ProtectedImage } from "@/components/ProtectedImage";
 import { getStartupById } from "@/api/startups";
 import { createCohortContactRequest, createConnectionRequest } from "@/api/connections";
-import { getErrorMessage } from "@/lib/api";
+import { getErrorMessage, safeHref } from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
 import { getCuratedStartupLogo } from "@/data/curatedStartupLogos";
 import { useAuthStore } from "@/store/authStore";
@@ -247,7 +247,7 @@ export const StartupDetail = () => {
                     <Info className="mt-0.5 size-4 shrink-0 text-primary-700" />
                     <p>Pitch decks and videos are not displayed here. Contact TRACE to request pitch materials; videos are shared manually by email.</p>
                   </div>
-                  {startup.website_or_social && <a href={startup.website_or_social} target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-2 rounded-xl border border-primary-400 bg-white px-4 py-2.5 text-sm font-bold text-primary-800 transition hover:bg-primary-50">
+                  {safeHref(startup.website_or_social) && <a href={safeHref(startup.website_or_social)} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex items-center gap-2 rounded-xl border border-primary-400 bg-white px-4 py-2.5 text-sm font-bold text-primary-800 transition hover:bg-primary-50">
                     <Globe className="size-4" /> Website / Social <ExternalLink className="size-3.5" />
                   </a>}
                 </CardBody>
@@ -413,15 +413,15 @@ export const StartupDetail = () => {
                 <p>Pitch decks and videos are not displayed here. Contact TRACE to request pitch materials; videos are shared manually by email.</p>
               </div>
 
-              {(startup.website || startup.linkedin_url || startup.demo_url) && (
+              {(safeHref(startup.website) || safeHref(startup.linkedin_url) || safeHref(startup.demo_url)) && (
                 <div className="flex flex-wrap gap-3">
-                  {startup.website && <a href={startup.website} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-primary-400 bg-white px-4 py-2.5 text-sm font-bold text-primary-800 transition hover:bg-primary-50">
+                  {safeHref(startup.website) && <a href={safeHref(startup.website)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-primary-400 bg-white px-4 py-2.5 text-sm font-bold text-primary-800 transition hover:bg-primary-50">
                     <Globe className="size-4" /> Website <ExternalLink className="size-3.5" />
                   </a>}
-                  {startup.linkedin_url && <a href={startup.linkedin_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-primary-200 bg-white px-4 py-2.5 text-sm font-bold text-primary-800 transition hover:bg-primary-50">
+                  {safeHref(startup.linkedin_url) && <a href={safeHref(startup.linkedin_url)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-primary-200 bg-white px-4 py-2.5 text-sm font-bold text-primary-800 transition hover:bg-primary-50">
                     LinkedIn <ExternalLink className="size-3.5" />
                   </a>}
-                  {startup.demo_url && <a href={startup.demo_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-primary-200 bg-white px-4 py-2.5 text-sm font-bold text-primary-800 transition hover:bg-primary-50">
+                  {safeHref(startup.demo_url) && <a href={safeHref(startup.demo_url)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-primary-200 bg-white px-4 py-2.5 text-sm font-bold text-primary-800 transition hover:bg-primary-50">
                     Product Demo <ExternalLink className="size-3.5" />
                   </a>}
                 </div>

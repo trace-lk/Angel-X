@@ -34,12 +34,17 @@ export const EventDetailModal = ({
   const [isJoining, setIsJoining] = useState(false);
   const [isRegistering, setIsRegistering] = useState(false);
   const openMaterial = async (url) => {
-    if (/^https?:\/\//i.test(url) && !url.startsWith(`${SERVER_BASE_URL}/uploads/`)) {
-      window.open(url, "_blank", "noopener,noreferrer");
+    const trimmed = String(url || "").trim();
+    if (/^https?:\/\//i.test(trimmed) && !trimmed.startsWith(`${SERVER_BASE_URL}/uploads/`)) {
+      window.open(trimmed, "_blank", "noopener,noreferrer");
+      return;
+    }
+    if (!trimmed.startsWith("/uploads/") && !trimmed.startsWith(`${SERVER_BASE_URL}/uploads/`)) {
+      toast.error("Invalid material URL");
       return;
     }
     try {
-      await openFile(fileUrl(url));
+      await openFile(fileUrl(trimmed));
     } catch (error) {
       toast.error(getErrorMessage(error, "Unable to open session material"));
     }

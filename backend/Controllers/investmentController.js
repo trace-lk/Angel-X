@@ -185,11 +185,17 @@ const updateInvestment = async (req, res) => {
 
 const getAllInvestments = async (req, res) => {
     try {
-        const { status, cohort } = req.query;
+        const status = typeof req.query.status === "string" ? req.query.status.trim() : "";
+        const cohort = typeof req.query.cohort === "string" ? req.query.cohort.trim() : "";
         const filter = {};
 
         if (status) filter.investment_stage = status;
-        if (cohort) filter.cohort = cohort;
+        if (cohort) {
+            if (!mongoose.Types.ObjectId.isValid(cohort)) {
+                return res.status(400).json({ success: false, message: "Invalid cohort ID" });
+            }
+            filter.cohort = cohort;
+        }
 
         const investments = await Investment.find(filter)
             .populate("startup", "startup_name industry")

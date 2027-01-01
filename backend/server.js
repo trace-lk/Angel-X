@@ -50,7 +50,7 @@ if (missingConfig.length && process.env.VERCEL) {
     console.error(`Missing required server configuration on Vercel: ${missingConfig.join(", ")}`);
 }
 if (isProduction && process.env.JWT_SECRET && process.env.JWT_SECRET.length < 32) {
-    console.error("JWT_SECRET should contain at least 32 characters in production");
+    throw new Error("JWT_SECRET must contain at least 32 characters in production");
 }
 
 const isLocalhost = (origin) => /^https?:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin);
@@ -62,7 +62,6 @@ app.use(
 
             if (
                 allowedOrigins.includes(origin) ||
-                /^https:\/\/angel-x-[a-z0-9-]+\.vercel\.app$/i.test(origin) ||
                 (process.env.NODE_ENV !== "production" && isLocalhost(origin))
             ) {
                 return callback(null, true);
@@ -110,6 +109,8 @@ const apiLimiter = rateLimit({
 });
 
 app.use("/api/auth/login", strictAuthLimiter);
+app.use("/api/auth/register/startup", strictAuthLimiter);
+app.use("/api/auth/register/investor", strictAuthLimiter);
 app.use("/api/auth/forgot-password", strictAuthLimiter);
 app.use("/api/auth/reset-password", strictAuthLimiter);
 app.use("/api/auth", authLimiter, authRoutes);

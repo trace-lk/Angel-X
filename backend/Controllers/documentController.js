@@ -230,12 +230,13 @@ const getMyDocuments = async (req, res) => {
         const filter = {
             $or: [{ owner: req.user.id }, { uploaded_by: req.user.id }, { visible_to: req.user.id }],
         };
+        const requestedCategory = typeof req.query.category === "string" ? req.query.category.trim() : "";
         if (req.user.role === "INVESTOR") {
-            filter.category = req.query.category
-                ? req.query.category
+            filter.category = requestedCategory && ["NDA", "MOU"].includes(requestedCategory)
+                ? requestedCategory
                 : { $in: ["NDA", "MOU"] };
-        } else if (req.query.category) {
-            filter.category = req.query.category;
+        } else if (requestedCategory) {
+            filter.category = requestedCategory;
         }
         const documents = await Document.find(filter)
             .populate("owner", "email role")
@@ -257,7 +258,8 @@ const getMyDocuments = async (req, res) => {
 
 const getAllDocuments = async (req, res) => {
     try {
-        const filter = req.query.category ? { category: req.query.category } : {};
+        const requestedCategory = typeof req.query.category === "string" ? req.query.category.trim() : "";
+        const filter = requestedCategory ? { category: requestedCategory } : {};
         const documents = await Document.find(filter)
             .populate("owner", "email role")
             .populate("related_startup", "startup_name")

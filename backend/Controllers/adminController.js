@@ -57,9 +57,14 @@ const updateCohort = async (req, res) => {
             return res.status(400).json({ success: false, message: "Invalid cohort ID" });
         }
 
+        const allowedCohortFields = ["cohort_name", "year", "description", "start_date", "end_date", "status"];
+        const cohortUpdates = Object.fromEntries(
+            Object.entries(req.body || {}).filter(([field]) => allowedCohortFields.includes(field))
+        );
+
         const cohort = await Cohort.findByIdAndUpdate(
             req.params.id,
-            req.body,
+            { $set: cohortUpdates },
             { new: true, runValidators: true }
         );
 
@@ -294,6 +299,9 @@ const requestApplicationInformation = async (req, res) => {
 
 const approveUser = async (req, res) => {
     try {
+        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+            return res.status(400).json({ success: false, message: "Invalid user ID" });
+        }
         const user =await User.findById(req.params.id);
 
         if (!user) {
@@ -355,6 +363,9 @@ const approveUser = async (req, res) => {
 
 const rejectUser = async (req, res) => {
     try {
+        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+            return res.status(400).json({ success: false, message: "Invalid user ID" });
+        }
         const user = await User.findById(req.params.id);
 
         if (!user) {

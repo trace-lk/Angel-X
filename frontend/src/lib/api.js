@@ -27,6 +27,19 @@ export const fileUrl = (path) => {
         return path;
     return `${SERVER_BASE_URL}${path}`;
 };
+export const safeHref = (url) => {
+    if (!url)
+        return undefined;
+    const trimmed = String(url).trim();
+    if (!trimmed)
+        return undefined;
+    try {
+        const parsed = new URL(/^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`);
+        return ["http:", "https:"].includes(parsed.protocol) ? parsed.href : undefined;
+    } catch {
+        return undefined;
+    }
+};
 export const getErrorMessage = (error, fallback = "Something went wrong") => {
     if (axios.isAxiosError(error)) {
         const data = error.response?.data;

@@ -266,9 +266,16 @@ const getStartupDirectory = async (req, res) => {
         } else if (category !== "ANGEL_X_CURATED") {
             return res.status(403).json({ success: false, message: "Startups can view the Angel X curated directory only" });
         }
-        const { industry, startup_stage, source, location, readiness_category, search, selection_stage: selectionStage } = req.query;
+        const asString = (value) => (typeof value === "string" ? value.trim() : "");
+        const industry = asString(req.query.industry);
+        const startup_stage = asString(req.query.startup_stage);
+        const source = asString(req.query.source);
+        const location = asString(req.query.location);
+        const readiness_category = asString(req.query.readiness_category);
+        const search = asString(req.query.search);
+        const selectionStage = asString(req.query.selection_stage);
         const cohortYear = req.query.cohort_year ? Number(req.query.cohort_year) : null;
-        const investmentRange = req.user.role === "INVESTOR" ? req.query.investment_range : undefined;
+        const investmentRange = req.user.role === "INVESTOR" ? asString(req.query.investment_range) : undefined;
         const startupViewer = req.user.role === "STARTUP";
         const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
         const limit = Math.min(50, Math.max(1, Number.parseInt(req.query.limit, 10) || 12));

@@ -8,9 +8,10 @@ const { notifyUser, logAdminActivity } = require("../services/notificationServic
 const getEvaluations = async (req, res) => {
     try {
         const approvedUsers = await User.find({ role: "STARTUP", account_status: "APPROVED" }).distinct("_id");
+        const status = typeof req.query.status === "string" ? req.query.status.trim() : "";
         const startupFilter = {
             user: { $in: approvedUsers },
-            ...(req.query.status ? { evaluation_status: req.query.status } : {}),
+            ...(status ? { evaluation_status: status } : {}),
         };
         const startups = await Startup.find(startupFilter)
             .select("startup_name industry location evaluation_status selection_stages createdAt")
@@ -331,7 +332,8 @@ const submitPitch = async (req, res) => {
 
 const getAllPitches = async (req, res) => {
     try {
-        const filter = req.query.status ? { status: req.query.status } : {};
+        const status = typeof req.query.status === "string" ? req.query.status.trim() : "";
+        const filter = status ? { status } : {};
         const pitches = await PitchSubmission.find(filter)
             .populate("startup", "startup_name industry evaluation_status")
             .populate("submitted_by", "email")

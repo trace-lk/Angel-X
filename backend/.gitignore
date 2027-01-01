@@ -1,3 +1,23 @@
-backend/node_modules/
+# Dependencies
+node_modules/
+
+# Environment & secrets
 .env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# Uploads & deploy artifacts
 uploads/
+.vercel/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.sw?

@@ -49,7 +49,8 @@ const getMyOpportunities = async (req, res) => {
 
 const getAllOpportunities = async (req, res) => {
     try {
-        const filter = req.query.status ? { status: req.query.status } : {};
+        const status = typeof req.query.status === "string" ? req.query.status.trim() : "";
+        const filter = status ? { status } : {};
         const opportunities = await InvestmentOpportunity.find(filter)
             .populate("startup", "startup_name")
             .populate("investor", "full_name organization")
