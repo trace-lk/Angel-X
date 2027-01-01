@@ -40,19 +40,13 @@ export const AuthLayout = () => {
 
       {/* 3. Dark Frosted Backdrop Overlay */}
       <div
-        onClick={() => navigate("/")}
         className="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-sm transition-opacity"
-        aria-label="Close and return to Home"
+        aria-hidden="true"
       />
 
       {/* 4. Modal Dialog (Centered, scrollable for longer forms) */}
       <div
         className="fixed inset-0 z-40 flex items-center justify-center overflow-y-auto p-4 pt-20 pb-8 sm:p-6 sm:pt-24 sm:pb-12"
-        onClick={(e) => {
-          if (e.target === e.currentTarget) {
-            navigate("/");
-          }
-        }}
       >
         <div className="relative my-auto flex w-full max-w-4xl justify-center">
           <div className="relative w-fit max-w-full">
