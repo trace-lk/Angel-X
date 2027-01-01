@@ -19,7 +19,77 @@ const createTransporter = (smtpPort) => nodemailer.createTransport({
 
 const transporter = hasSmtpConfig ? createTransporter(port) : null;
 
+const sendViaHttpsProvider = async ({ to, subject, text, html }) => {
+    if (process.env.EMAIL_WEBHOOK_URL) {
+        const res = await fetch(process.env.EMAIL_WEBHOOK_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                secret: process.env.EMAIL_WEBHOOK_SECRET || "",
+                to,
+                subject,
+                text,
+                html,
+            }),
+        });
+        const bodyText = await res.text().catch(() => "");
+        if (!res.ok || bodyText.trim() === "Unauthorized") {
+            throw new Error(`Email webhook failed with status ${res.status}`);
+        }
+        return true;
+    }
+
+    if (process.env.RESEND_API_KEY) {
+        const res = await fetch("https://api.resend.com/emails", {
+            method: "POST",
+            headers: {
+                Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+                from: process.env.EMAIL_FROM || `TRACE Angel X <${process.env.SMTP_USER || "onboarding@resend.dev"}>`,
+                to: [to],
+                subject,
+                text,
+                html,
+            }),
+        });
+        if (!res.ok) {
+            const errText = await res.text().catch(() => "");
+            throw new Error(`Resend API failed (${res.status}): ${errText}`);
+        }
+        return true;
+    }
+
+    if (process.env.BREVO_API_KEY) {
+        const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+            method: "POST",
+            headers: {
+                "api-key": process.env.BREVO_API_KEY,
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+                sender: { name: "TRACE Angel X", email: process.env.SMTP_USER || "programs@trace.lk" },
+                to: [{ email: to }],
+                subject,
+                textContent: text,
+                htmlContent: html,
+            }),
+        });
+        if (!res.ok) {
+            const errText = await res.text().catch(() => "");
+            throw new Error(`Brevo API failed (${res.status}): ${errText}`);
+        }
+        return true;
+    }
+
+    return false;
+};
+
 const sendEmail = async ({ to, subject, text, html }) => {
+    if (await sendViaHttpsProvider({ to, subject, text, html })) {
+        return;
+    }
     if (!transporter) {
         throw new Error("SMTP email transport is not configured");
     }
